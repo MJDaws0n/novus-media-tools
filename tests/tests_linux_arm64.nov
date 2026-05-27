@@ -1,0 +1,22 @@
+module media_tools_tests_linux_arm64;
+import ../main;
+import ../../std;
+
+fn fail(name: str) -> i32 {
+    print("[FAIL] " + name);
+    return 1;
+}
+
+fn pass(name: str) -> i32 {
+    print("[PASS] " + name);
+    return 0;
+}
+
+fn main() -> i32 {
+    let fails: i32 = 0;
+    if (ffmpeg_exe() == "ffmpeg") { fails = fails + pass("ffmpeg_exe"); } else { fails = fails + fail("ffmpeg_exe"); }
+    if (normalize_exit_status(256) == 1) { fails = fails + pass("normalize_exit_status"); } else { fails = fails + fail("normalize_exit_status"); }
+    if (len(build_argv("/usr/bin/ffmpeg", ["-version"])) == 3) { fails = fails + pass("build_argv"); } else { fails = fails + fail("build_argv"); }
+    if (fails > 0) { return 1; }
+    return 0;
+}

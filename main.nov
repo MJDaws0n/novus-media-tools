@@ -1,0 +1,117 @@
+module media_tools;
+
+import ../std;
+import ../process;
+import ../file_io;
+
+#if(os == "windows") {
+    fn ffmpeg_exe() -> str { return "ffmpeg.exe"; }
+    fn ffprobe_exe() -> str { return "ffprobe.exe"; }
+    fn ffplay_exe() -> str { return "ffplay.exe"; }
+    fn normalize_exit_status(status: i32) -> i32 { return status; }
+}
+
+#if(os == "linux") {
+    fn ffmpeg_exe() -> str { return "ffmpeg"; }
+    fn ffprobe_exe() -> str { return "ffprobe"; }
+    fn ffplay_exe() -> str { return "ffplay"; }
+    fn normalize_exit_status(status: i32) -> i32 {
+        if (status > 255) { return status / 256; }
+        return status;
+    }
+}
+
+#if(os == "darwin") {
+    fn ffmpeg_exe() -> str { return "ffmpeg"; }
+    fn ffprobe_exe() -> str { return "ffprobe"; }
+    fn ffplay_exe() -> str { return "ffplay"; }
+    fn normalize_exit_status(status: i32) -> i32 {
+        if (status > 255) { return status / 256; }
+        return status;
+    }
+}
+
+fn build_argv(exe: str, args: []str) -> []u64 {
+    let av: []u64 = [];
+    array_append(av, ptr(exe));
+
+    let i: i32 = 0;
+    while (i < len(args)) {
+        array_append(av, ptr(args[i]));
+        i = i + 1;
+    }
+
+    array_append(av, 0);
+    return av;
+}
+
+#if(os == "windows") {
+    fn tool_path(tool: str) -> str {
+        return tool;
+    }
+}
+
+#if(os == "linux") {
+    fn tool_path(tool: str) -> str {
+        let usr_bin: str = "/usr/bin/" + tool;
+        if (file_exists(usr_bin)) { return usr_bin; }
+        let bin: str = "/bin/" + tool;
+        if (file_exists(bin)) { return bin; }
+        let usr_local: str = "/usr/local/bin/" + tool;
+        if (file_exists(usr_local)) { return usr_local; }
+        return "";
+    }
+}
+
+#if(os == "darwin") {
+    fn tool_path(tool: str) -> str {
+        let opt_homebrew: str = "/opt/homebrew/bin/" + tool;
+        if (file_exists(opt_homebrew)) { return opt_homebrew; }
+        let usr_local: str = "/usr/local/bin/" + tool;
+        if (file_exists(usr_local)) { return usr_local; }
+        let usr_bin: str = "/usr/bin/" + tool;
+        if (file_exists(usr_bin)) { return usr_bin; }
+        return "";
+    }
+}
+
+fn run_args(exe: str, args: []str) -> i32 {
+    let resolved: str = tool_path(exe);
+    let path: str = resolved;
+    if (len(path) == 0) {
+        path = exe;
+    }
+    let av: []u64 = build_argv(path, args);
+    return normalize_exit_status(run_cmd(path, av));
+}
+
+fn capture_args(exe: str, args: []str, max_len: i32) -> str {
+    let resolved: str = tool_path(exe);
+    let path: str = resolved;
+    if (len(path) == 0) {
+        path = exe;
+    }
+    let av: []u64 = build_argv(path, args);
+    return capture_output_full(path, av, max_len);
+}
+
+fn tool_exists(tool: str) -> bool {
+    return len(tool_path(tool)) > 0;
+}
+
+fn ensure_media_tools() -> i32 {
+    let have_ffmpeg: bool = tool_exists(ffmpeg_exe());
+    let have_ffprobe: bool = tool_exists(ffprobe_exe());
+    let have_ffplay: bool = tool_exists(ffplay_exe());
+
+    if (have_ffmpeg && have_ffprobe && have_ffplay) {
+        return 0;
+    }
+
+    print("Missing media tools on PATH:");
+    if (!have_ffmpeg) { print("  - " + ffmpeg_exe()); }
+    if (!have_ffprobe) { print("  - " + ffprobe_exe()); }
+    if (!have_ffplay) { print("  - " + ffplay_exe()); }
+    print("Install FFmpeg (including ffprobe and ffplay) or add it to PATH.");
+    return 1;
+}
